@@ -130,15 +130,15 @@ typedef struct {
 
 // OCR upload rate limiting
 #ifndef OCR_RATE_LIMIT_MS
-#define OCR_RATE_LIMIT_MS 1000
+#define OCR_RATE_LIMIT_MS 3000
 #endif
 
 // Task priorities (higher = more important)
-#define CAMERA_TASK_PRIORITY 7
-#define UPLOADER_TASK_PRIORITY 6
+#define CAMERA_TASK_PRIORITY 6
+#define UPLOADER_TASK_PRIORITY 8
 #define MQTT_TASK_PRIORITY 5
 #define HEALTH_TASK_PRIORITY 4
-#define BUTTON_TASK_PRIORITY 8
+#define BUTTON_TASK_PRIORITY 7
 
 // Health check intervals (ms)
 #define HEALTH_CHECK_INTERVAL_MS 5000
