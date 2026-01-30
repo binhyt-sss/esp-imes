@@ -1,0 +1,66 @@
+#pragma once
+
+// GOOUUU Tech ESP32-S3-CAM (N16R8) pin map based on provided diagram.
+
+#define GOOUUU_BOARD_NAME "GOOUUU Tech ESP32-S3-CAM N16R8"
+
+// UART0 + LEDs
+#define GOOUUU_GPIO_TXD 43
+#define GOOUUU_GPIO_RXD 44
+#define GOOUUU_GPIO_RGB 48
+
+// Buttons
+#define GOOUUU_GPIO_BOOT 0
+#define GOOUUU_GPIO_RST 21
+
+// I2C (OLED header)
+#define GOOUUU_I2C_SCL 41
+#define GOOUUU_I2C_SDA 42
+
+// TFT ILI9341 (SPI)
+#define GOOUUU_TFT_SCK 3
+#define GOOUUU_TFT_MISO 46
+#define GOOUUU_TFT_MOSI 45
+#define GOOUUU_TFT_CS 14
+#define GOOUUU_TFT_DC 47
+#define GOOUUU_TFT_RST 21
+
+// Touch XPT2046 (SPI, separate CS)
+#define GOOUUU_TOUCH_CS 1
+#define GOOUUU_TOUCH_DIN 2
+#define GOOUUU_TOUCH_CLK 42
+#define GOOUUU_TOUCH_DO 41
+
+// SDIO TF card (reserved)
+#define GOOUUU_SD_CMD 38
+#define GOOUUU_SD_CLK 39
+#define GOOUUU_SD_DATA 40
+
+// Camera DVP pins (ESP32-S3-WROOM-1)
+#define GOOUUU_CAM_PWDN -1
+#define GOOUUU_CAM_RESET -1
+#define GOOUUU_CAM_XCLK_FREQ_HZ 20000000
+#define GOOUUU_CAM_SIOD 4
+#define GOOUUU_CAM_SIOC 5
+#define GOOUUU_CAM_VSYNC 6
+#define GOOUUU_CAM_HREF 7
+#define GOOUUU_CAM_XCLK 15
+#define GOOUUU_CAM_Y9 16
+#define GOOUUU_CAM_Y8 17
+#define GOOUUU_CAM_Y7 18
+#define GOOUUU_CAM_Y4 8
+#define GOOUUU_CAM_Y3 9
+#define GOOUUU_CAM_Y5 10
+#define GOOUUU_CAM_Y2 11
+#define GOOUUU_CAM_Y6 12
+#define GOOUUU_CAM_PCLK 13
+
+// Camera data pin aliases for ESP32-camera (D0..D7)
+#define GOOUUU_CAM_D0 GOOUUU_CAM_Y2
+#define GOOUUU_CAM_D1 GOOUUU_CAM_Y3
+#define GOOUUU_CAM_D2 GOOUUU_CAM_Y4
+#define GOOUUU_CAM_D3 GOOUUU_CAM_Y5
+#define GOOUUU_CAM_D4 GOOUUU_CAM_Y6
+#define GOOUUU_CAM_D5 GOOUUU_CAM_Y7
+#define GOOUUU_CAM_D6 GOOUUU_CAM_Y8
+#define GOOUUU_CAM_D7 GOOUUU_CAM_Y9

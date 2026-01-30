@@ -1,0 +1,27 @@
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+.platformio/
+.vscode/
+*.elf
+*.bin
+*.hex
+*.map
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+*.sublime-workspace
+*.sublime-project
+*.swp
+.DS_Store
+*.orig
+*.log
+.claude/
+*.py
+*.pdf
+*.zip
+*.tar.gz
+*.jpg
+*.png
