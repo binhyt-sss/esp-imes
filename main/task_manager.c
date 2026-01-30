@@ -62,7 +62,6 @@ volatile uint32_t g_latest_frame_seq = 0;
 volatile int64_t g_latest_frame_timestamp_us = 0; // Timestamp khi capture
 
 // Forward declarations for task functions (defined in their own files)
-extern void camera_task(void *pvParameter);
 extern void uploader_task(void *pvParameter);
 extern void minio_task(void *pvParameter);
 extern void mqtt_task(void *pvParameter);
@@ -157,16 +156,8 @@ esp_err_t task_manager_init(const char *token) {
   // MinIO task disabled (no thread spawned)
   g_minio_task_handle = NULL;
 
-  // Camera task (starts producing frames - highest priority)
-  ret =
-      xTaskCreatePinnedToCore(camera_task, "camera", CAMERA_TASK_STACK_SIZE,
-                              NULL, CAMERA_TASK_PRIORITY, &g_camera_task_handle,
-                              1 // Core 1
-      );
-  if (ret != pdPASS) {
-    ESP_LOGE(TAG, "Failed to create camera task");
-    return ESP_FAIL;
-  }
+  // Camera task disabled - OCR worker does on-demand capture directly
+  g_camera_task_handle = NULL;
 
   ESP_LOGI(TAG, "All tasks started successfully");
   return ESP_OK;
@@ -180,10 +171,6 @@ void task_manager_stop(void) {
   vTaskDelay(pdMS_TO_TICKS(500));
 
   // Delete tasks if still running
-  if (g_camera_task_handle) {
-    vTaskDelete(g_camera_task_handle);
-    g_camera_task_handle = NULL;
-  }
   if (g_uploader_task_handle) {
     vTaskDelete(g_uploader_task_handle);
     g_uploader_task_handle = NULL;
