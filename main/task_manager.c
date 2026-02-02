@@ -1,5 +1,4 @@
 #include "task_manager.h"
-#include "app_config.h"
 #include "esp_camera.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -15,7 +14,6 @@ static portMUX_TYPE s_drop_stats_mux = portMUX_INITIALIZER_UNLOCKED;
 TaskHandle_t g_camera_task_handle = NULL;
 TaskHandle_t g_uploader_task_handle = NULL;
 TaskHandle_t g_ocr_worker_handles[OCR_WORKER_COUNT] = {0};
-TaskHandle_t g_minio_task_handle = NULL;
 TaskHandle_t g_mqtt_task_handle = NULL;
 TaskHandle_t g_health_task_handle = NULL;
 TaskHandle_t g_button_task_handle = NULL;
@@ -38,10 +36,7 @@ volatile int g_camera_framesize_target = FRAMESIZE_HVGA;
 volatile int g_camera_quality_target = 10;
 volatile bool g_save_img = false; // Default false - set via MQTT if needed
 volatile int g_camera_id = 1;
-volatile uint16_t g_frames_per_upload = APP_CONFIG_DEFAULT_FRAMES_PER_UPLOAD;
-volatile uint32_t g_frames_upload_epoch = 0;
 volatile bool g_system_running = false;
-volatile bool g_minio_enabled = false; // MinIO task disabled by default
 
 // Statistics
 volatile uint32_t g_frame_count = 0;
@@ -63,7 +58,6 @@ volatile int64_t g_latest_frame_timestamp_us = 0; // Timestamp khi capture
 
 // Forward declarations for task functions (defined in their own files)
 extern void uploader_task(void *pvParameter);
-extern void minio_task(void *pvParameter);
 extern void mqtt_task(void *pvParameter);
 extern void health_task(void *pvParameter);
 extern void button_task(void *pvParameter);
@@ -153,9 +147,6 @@ esp_err_t task_manager_init(const char *token) {
     return ESP_FAIL;
   }
 
-  // MinIO task disabled (no thread spawned)
-  g_minio_task_handle = NULL;
-
   // Camera task disabled - OCR worker does on-demand capture directly
   g_camera_task_handle = NULL;
 
@@ -180,10 +171,6 @@ void task_manager_stop(void) {
       vTaskDelete(g_ocr_worker_handles[i]);
       g_ocr_worker_handles[i] = NULL;
     }
-  }
-  if (g_minio_task_handle) {
-    vTaskDelete(g_minio_task_handle);
-    g_minio_task_handle = NULL;
   }
   if (g_mqtt_task_handle) {
     vTaskDelete(g_mqtt_task_handle);

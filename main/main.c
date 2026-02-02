@@ -264,11 +264,6 @@ static void load_config_or_defaults(void)
         }
     }
 
-    if (s_app_cfg.frames_per_upload > APP_CONFIG_MAX_FRAMES_PER_UPLOAD) {
-        s_app_cfg.frames_per_upload = APP_CONFIG_DEFAULT_FRAMES_PER_UPLOAD;
-    }
-    g_frames_per_upload = s_app_cfg.frames_per_upload;
-
     // Load cam_id from NVS (default: 1)
     if (s_app_cfg.cam_id > 0) {
         g_camera_id = s_app_cfg.cam_id;

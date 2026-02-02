@@ -25,25 +25,11 @@ void mqtt_app_start(const char *token);
 // ============ OPTIMIZED LOGGING API ============
 
 /**
- * @brief Log upload result immediately to ThingsBoard
- * Format: {"upload":"ok","key":"1/123.jpg","size":12345,"ms":150}
- *    or:  {"upload":"fail","key":"1/123.jpg","error":"timeout"}
- *
- * @param success true if upload succeeded
- * @param object_key S3 object key (e.g., "1/123.jpg")
- * @param size_bytes Size of uploaded data (0 if failed)
- * @param elapsed_ms Time taken in milliseconds
- * @param error_msg Error message if failed (NULL if success)
- */
-void mqtt_log_upload(bool success, const char *object_key, uint32_t size_bytes,
-                     uint32_t elapsed_ms, const char *error_msg);
-
-/**
  * @brief Log error immediately to ThingsBoard
  * All errors go to single "error" key for easy filtering
  * Format: {"error":"<source>: <message>"}
  *
- * @param source Error source (e.g., "minio", "camera", "wifi")
+ * @param source Error source (e.g., "camera", "wifi")
  * @param message Error message
  */
 void mqtt_log_error(const char *source, const char *message);

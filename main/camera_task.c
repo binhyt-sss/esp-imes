@@ -70,11 +70,11 @@ void camera_task(void *pvParameter)
 
         g_camera_ok = true;
 
-        // Update latest frame for OCR/MinIO consumers (with mutex)
+        // Update latest frame for OCR consumers (with mutex)
         uint32_t seq = ++frame_seq;
         update_latest_frame_shared(fb->buf, fb->len, seq);
 
-        // Increment frame count AFTER buffer is updated (avoid race with minio_task)
+        // Increment frame count AFTER buffer is updated
         g_frame_count = seq;
 
         esp_camera_fb_return(fb);

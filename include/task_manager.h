@@ -34,11 +34,7 @@ extern volatile int g_camera_framesize_target;
 extern volatile int g_camera_quality_target;
 extern volatile bool g_save_img;
 extern volatile int g_camera_id;
-extern volatile uint16_t
-    g_frames_per_upload; // 0 = disabled, >0 = upload N frames per batch
-extern volatile uint32_t g_frames_upload_epoch;
 extern volatile bool g_system_running;
-extern volatile bool g_minio_enabled; // Runtime enable/disable for MinIO
 
 // Statistics (updated by tasks)
 extern volatile uint32_t g_frame_count;
