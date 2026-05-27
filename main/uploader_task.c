@@ -564,12 +564,21 @@ static void ocr_worker_task(void *pvParameter) {
   while (g_system_running) {
     esp_task_wdt_reset();
 
+    // Nếu capture bị tắt (ví dụ lệnh voice "stop"), chờ đến khi bật lại
+    // Trừ khi có lệnh voice "capture" yêu cầu ngay lập tức
+    bool voice_req = __atomic_exchange_n(&g_voice_capture_request, false, __ATOMIC_SEQ_CST);
+    if (!g_capture_enabled && !voice_req) {
+      vTaskDelay(pdMS_TO_TICKS(100));
+      continue;
+    }
+
     TickType_t now = xTaskGetTickCount();
 
     // Rate limit: chỉ cho phép 1 upload mỗi 3s (global)
+    // Bỏ qua rate limit nếu là lệnh voice capture
     TickType_t last_upload =
         __atomic_load_n(&g_ocr_last_upload_time, __ATOMIC_RELAXED);
-    if ((now - last_upload) < pdMS_TO_TICKS(OCR_RATE_LIMIT_MS)) {
+    if (!voice_req && (now - last_upload) < pdMS_TO_TICKS(OCR_RATE_LIMIT_MS)) {
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
     }
@@ -589,10 +598,17 @@ static void ocr_worker_task(void *pvParameter) {
     camera_fb_t *fb = esp_camera_fb_get();
     if (!fb) {
       ESP_LOGE(TAG, "W%d: Camera capture failed", worker_id);
+      g_camera_ok = false;
+      if (g_camera_fail_count < 0xFFFFFFFFu) {
+        g_camera_fail_count++;
+      }
       record_frame_drop(DROP_REASON_CAPTURE_FAIL, last_seq + 1);
       vTaskDelay(pdMS_TO_TICKS(100));
       continue;
     }
+
+    g_camera_ok = true;
+    g_camera_fail_count = 0;
 
     uint32_t seq = ++last_seq;
     int64_t frame_capture_ts = capture_start_us;
@@ -616,9 +632,13 @@ static void ocr_worker_task(void *pvParameter) {
 
     if (success) {
       __atomic_fetch_add(&g_send_success, 1, __ATOMIC_RELAXED);
+      g_upload_fail_streak = 0;
       record_upload_success(seq);
     } else {
       __atomic_fetch_add(&g_send_fail, 1, __ATOMIC_RELAXED);
+      if (g_upload_fail_streak < 0xFFFFFFFFu) {
+        g_upload_fail_streak++;
+      }
       record_frame_drop(DROP_REASON_NETWORK_ERROR, seq);
     }
 

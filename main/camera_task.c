@@ -63,18 +63,22 @@ void camera_task(void *pvParameter)
         if (!fb) {
             ESP_LOGE(TAG, "Camera capture failed");
             g_camera_ok = false;
+            if (g_camera_fail_count < 0xFFFFFFFFu) {
+                g_camera_fail_count++;
+            }
             record_frame_drop(DROP_REASON_CAPTURE_FAIL, frame_seq + 1);
             vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(100));
             continue;
         }
 
         g_camera_ok = true;
+        g_camera_fail_count = 0;
 
-        // Update latest frame for OCR/MinIO consumers (with mutex)
+        // Update latest frame for OCR consumers (with mutex)
         uint32_t seq = ++frame_seq;
         update_latest_frame_shared(fb->buf, fb->len, seq);
 
-        // Increment frame count AFTER buffer is updated (avoid race with minio_task)
+        // Increment frame count AFTER buffer is updated
         g_frame_count = seq;
 
         esp_camera_fb_return(fb);

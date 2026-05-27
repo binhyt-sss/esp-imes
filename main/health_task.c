@@ -45,6 +45,43 @@ static void apply_degradation_level(int level)
     g_health_level = level;
 }
 
+static void check_auto_reboot(TickType_t now)
+{
+    if (g_reboot_mode != REBOOT_MODE_ON) {
+        return;
+    }
+
+    const char *reason = NULL;
+
+    if (g_mqtt_disconnect_count >= REBOOT_MQTT_DISCONNECT_COUNT) {
+        reason = "mqtt_disconnect";
+    }
+
+    if (g_upload_fail_streak >= REBOOT_UPLOAD_FAIL_STREAK) {
+        reason = "upload_fail_streak";
+    }
+
+    uint32_t uptime_hours = (now * portTICK_PERIOD_MS) / (1000 * 3600);
+    if (uptime_hours >= REBOOT_UPTIME_MAX_HOURS) {
+        reason = "uptime_exceeded";
+    }
+
+    if (g_wifi_reconnect_count >= REBOOT_WIFI_RECONNECT_COUNT) {
+        reason = "wifi_reconnect";
+    }
+
+    if (g_camera_fail_count >= REBOOT_CAMERA_FAIL_COUNT) {
+        reason = "camera_fail";
+    }
+
+    if (reason) {
+        ESP_LOGW(TAG, "Auto-reboot triggered: %s", reason);
+        mqtt_log_error("reboot", reason);
+        vTaskDelay(pdMS_TO_TICKS(500));
+        esp_restart();
+    }
+}
+
 void health_task(void *pvParameter)
 {
     (void)pvParameter;
@@ -119,6 +156,8 @@ void health_task(void *pvParameter)
                     }
                 }
             }
+
+            check_auto_reboot(now);
 
             // Send telemetry to MQTT at configured interval
             if ((now - last_telemetry) >= pdMS_TO_TICKS(TELEMETRY_INTERVAL_MS)) {

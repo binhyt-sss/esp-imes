@@ -5,9 +5,7 @@
 #include "esp_err.h"
 
 #define APP_CONFIG_MAGIC   0xA5
-#define APP_CONFIG_VERSION 2  // Keep v2 for OTA compatibility (cam_id uses reserved bytes)
-#define APP_CONFIG_DEFAULT_FRAMES_PER_UPLOAD 0
-#define APP_CONFIG_MAX_FRAMES_PER_UPLOAD 10000
+#define APP_CONFIG_VERSION 2  // Keep v2 for OTA compatibility (layout preserved)
 
 typedef struct __attribute__((packed)) {
     uint8_t magic;       // APP_CONFIG_MAGIC when populated
@@ -17,8 +15,8 @@ typedef struct __attribute__((packed)) {
     char token[97];      // Application token (e.g., ThingsBoard access token)
     char prov_key[65];   // Provisioning key (ThingsBoard)
     char prov_secret[65];// Provisioning secret (ThingsBoard)
-    uint16_t frames_per_upload; // MinIO: number of frames to upload then stop (0 = disabled)
-    uint16_t cam_id;            // Camera ID for MinIO path (default: 1)
+    uint16_t reserved_compat0; // Reserved for backward compatibility
+    uint16_t cam_id;                 // Camera ID (default: 1)
     uint8_t reserved[4];
 } app_config_t;
 

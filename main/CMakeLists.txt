@@ -4,7 +4,6 @@ idf_component_register(
         "task_manager.c"
         "camera_task.c"
         "uploader_task.c"
-        "minio_task.c"
         "health_task.c"
         "goouuu_camera.c"
         "led_strip_encoder.c"

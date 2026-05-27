@@ -73,6 +73,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
         s_mqtt_connected = true;
         s_disconnect_start = 0;  // Reset disconnect timer
         s_provision_retry_count = 0;  // Reset retry count on successful connect
+        g_mqtt_disconnect_count = 0;
         ESP_LOGI(TAG, "MQTT connected");
 
         // Subscribe to RPC requests
@@ -109,6 +110,9 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
         s_mqtt_connected = false;
         if (s_disconnect_start == 0) {
             s_disconnect_start = xTaskGetTickCount();
+        }
+        if (g_mqtt_disconnect_count < 0xFFFFFFFFu) {
+            g_mqtt_disconnect_count++;
         }
         ESP_LOGW(TAG, "MQTT disconnected");
         break;
@@ -464,23 +468,20 @@ static void handle_attributes(const char *data, int data_len)
         }
     }
 
-    const cJSON *frames_per_upload = cJSON_GetObjectItem(root, "frames_per_upload");
-    if (frames_per_upload) {
-        int new_frames = (int)g_frames_per_upload;
-        if (parse_int_item(frames_per_upload, &new_frames) &&
-            new_frames >= 0 && new_frames <= APP_CONFIG_MAX_FRAMES_PER_UPLOAD) {
-            if (g_frames_per_upload != (uint16_t)new_frames) {
-                g_frames_per_upload = (uint16_t)new_frames;
-                s_app_cfg.frames_per_upload = (uint16_t)new_frames;
-                ESP_LOGI(TAG, "frames_per_upload set to %u", (unsigned)g_frames_per_upload);
-                esp_err_t save_err = app_config_save(&s_app_cfg);
-                if (save_err != ESP_OK) {
-                    ESP_LOGW(TAG, "Failed to save frames_per_upload: %s", esp_err_to_name(save_err));
-                }
-            } else {
-                ESP_LOGI(TAG, "frames_per_upload refresh: %u", (unsigned)g_frames_per_upload);
-            }
-            g_frames_upload_epoch++;
+    const cJSON *reboot_mode = cJSON_GetObjectItem(root, "reboot_mode");
+    if (reboot_mode && cJSON_IsString(reboot_mode)) {
+        const char *mode_str = reboot_mode->valuestring;
+        if (strcmp(mode_str, "on") == 0) {
+            g_reboot_mode = REBOOT_MODE_ON;
+            ESP_LOGI(TAG, "reboot_mode set to ON");
+        } else if (strcmp(mode_str, "maintenance") == 0) {
+            g_reboot_mode = REBOOT_MODE_MAINTENANCE;
+            ESP_LOGW(TAG, "reboot_mode set to MAINTENANCE (auto-reboot disabled for debug)");
+        } else if (strcmp(mode_str, "off") == 0) {
+            g_reboot_mode = REBOOT_MODE_OFF;
+            ESP_LOGW(TAG, "reboot_mode set to OFF");
+        } else {
+            ESP_LOGW(TAG, "Unknown reboot_mode: %s", mode_str);
         }
     }
 
@@ -847,28 +848,6 @@ void mqtt_app_publish_telemetry(const telemetry_msg_t *telem)
 }
 
 // ============ OPTIMIZED LOGGING FUNCTIONS ============
-
-void mqtt_log_upload(bool success, const char *object_key, uint32_t size_bytes,
-                     uint32_t elapsed_ms, const char *error_msg)
-{
-    if (!s_mqtt_client || !s_mqtt_connected) return;
-
-    char payload[256];
-    if (success) {
-        snprintf(payload, sizeof(payload),
-                 "{\"minio\":\"ok\",\"key\":\"%s\",\"size\":%lu,\"ms\":%lu}",
-                 object_key ? object_key : "",
-                 (unsigned long)size_bytes,
-                 (unsigned long)elapsed_ms);
-    } else {
-        snprintf(payload, sizeof(payload),
-                 "{\"minio\":\"fail\",\"key\":\"%s\",\"err\":\"%s\"}",
-                 object_key ? object_key : "",
-                 error_msg ? error_msg : "unknown");
-    }
-
-    esp_mqtt_client_publish(s_mqtt_client, TOPIC_TELEMETRY, payload, 0, 0, 0);
-}
 
 void mqtt_log_error(const char *source, const char *message)
 {

@@ -26,8 +26,6 @@ static esp_err_t validate_config(const app_config_t *cfg)
     size_t token_len = bounded_strlen(cfg->token, sizeof(cfg->token));
     size_t key_len = bounded_strlen(cfg->prov_key, sizeof(cfg->prov_key));
     size_t secret_len = bounded_strlen(cfg->prov_secret, sizeof(cfg->prov_secret));
-    uint16_t frames_per_upload = cfg->frames_per_upload;
-
     if (ssid_len == 0 || ssid_len >= sizeof(cfg->ssid)) {
         return ESP_ERR_INVALID_ARG;
     }
@@ -40,9 +38,6 @@ static esp_err_t validate_config(const app_config_t *cfg)
     if (key_len >= sizeof(cfg->prov_key) || secret_len >= sizeof(cfg->prov_secret)) {
         return ESP_ERR_INVALID_ARG;
     }
-    if (frames_per_upload > APP_CONFIG_MAX_FRAMES_PER_UPLOAD) {
-        return ESP_ERR_INVALID_ARG;
-    }
     return ESP_OK;
 }
 
@@ -52,7 +47,6 @@ void app_config_set_defaults(app_config_t *cfg)
     memset(cfg, 0, sizeof(*cfg));
     cfg->version = APP_CONFIG_VERSION;
     cfg->magic = 0;
-    cfg->frames_per_upload = APP_CONFIG_DEFAULT_FRAMES_PER_UPLOAD;
     cfg->cam_id = 1;  // Default camera ID
 
     // Load provisioning credentials from build flags if available
@@ -101,9 +95,6 @@ esp_err_t app_config_load(app_config_t *out, app_config_state_t *state)
         return ESP_OK;
     }
     if (out->version == APP_CONFIG_VERSION) {
-        if (out->frames_per_upload > APP_CONFIG_MAX_FRAMES_PER_UPLOAD) {
-            out->frames_per_upload = APP_CONFIG_DEFAULT_FRAMES_PER_UPLOAD;
-        }
         *state = APP_CONFIG_STATE_VALID;
         return ESP_OK;
     }
@@ -117,9 +108,6 @@ esp_err_t app_config_save(const app_config_t *cfg)
     app_config_t copy = *cfg;
     copy.magic = APP_CONFIG_MAGIC;
     copy.version = APP_CONFIG_VERSION;
-    if (copy.frames_per_upload > APP_CONFIG_MAX_FRAMES_PER_UPLOAD) {
-        copy.frames_per_upload = APP_CONFIG_DEFAULT_FRAMES_PER_UPLOAD;
-    }
     // Ensure strings are terminated
     copy.ssid[sizeof(copy.ssid) - 1] = '\0';
     copy.password[sizeof(copy.password) - 1] = '\0';

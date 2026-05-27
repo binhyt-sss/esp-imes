@@ -1,5 +1,4 @@
 #include "task_manager.h"
-#include "app_config.h"
 #include "esp_camera.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -15,10 +14,10 @@ static portMUX_TYPE s_drop_stats_mux = portMUX_INITIALIZER_UNLOCKED;
 TaskHandle_t g_camera_task_handle = NULL;
 TaskHandle_t g_uploader_task_handle = NULL;
 TaskHandle_t g_ocr_worker_handles[OCR_WORKER_COUNT] = {0};
-TaskHandle_t g_minio_task_handle = NULL;
 TaskHandle_t g_mqtt_task_handle = NULL;
 TaskHandle_t g_health_task_handle = NULL;
 TaskHandle_t g_button_task_handle = NULL;
+TaskHandle_t g_speech_task_handle = NULL;
 
 // Queue handles
 QueueHandle_t g_frame_queue = NULL;
@@ -37,11 +36,10 @@ volatile int g_camera_quality_base = 10;
 volatile int g_camera_framesize_target = FRAMESIZE_HVGA;
 volatile int g_camera_quality_target = 10;
 volatile bool g_save_img = false; // Default false - set via MQTT if needed
+volatile bool g_voice_capture_request = false;
+volatile bool g_sing_request = false;
 volatile int g_camera_id = 1;
-volatile uint16_t g_frames_per_upload = APP_CONFIG_DEFAULT_FRAMES_PER_UPLOAD;
-volatile uint32_t g_frames_upload_epoch = 0;
 volatile bool g_system_running = false;
-volatile bool g_minio_enabled = false; // MinIO task disabled by default
 
 // Statistics
 volatile uint32_t g_frame_count = 0;
@@ -51,6 +49,13 @@ volatile bool g_camera_ok = true;
 volatile bool g_net_error = false;
 volatile int g_health_score = 100;
 volatile int g_health_level = 0;
+
+// Auto-reboot counters/state
+volatile uint32_t g_mqtt_disconnect_count = 0;
+volatile uint32_t g_wifi_reconnect_count = 0;
+volatile uint32_t g_camera_fail_count = 0;
+volatile uint32_t g_upload_fail_streak = 0;
+volatile reboot_mode_t g_reboot_mode = REBOOT_MODE_ON;
 
 // Drop statistics for diagnostics
 drop_stats_t g_drop_stats = {0};
@@ -62,12 +67,11 @@ volatile uint32_t g_latest_frame_seq = 0;
 volatile int64_t g_latest_frame_timestamp_us = 0; // Timestamp khi capture
 
 // Forward declarations for task functions (defined in their own files)
-extern void camera_task(void *pvParameter);
 extern void uploader_task(void *pvParameter);
-extern void minio_task(void *pvParameter);
 extern void mqtt_task(void *pvParameter);
 extern void health_task(void *pvParameter);
 extern void button_task(void *pvParameter);
+extern void speech_task(void *pvParameter);
 
 // Token storage for MQTT
 static char s_mqtt_token[128] = {0};
@@ -154,17 +158,17 @@ esp_err_t task_manager_init(const char *token) {
     return ESP_FAIL;
   }
 
-  // MinIO task disabled (no thread spawned)
-  g_minio_task_handle = NULL;
+  // Camera task disabled - OCR worker does on-demand capture directly
+  g_camera_task_handle = NULL;
 
-  // Camera task (starts producing frames - highest priority)
-  ret =
-      xTaskCreatePinnedToCore(camera_task, "camera", CAMERA_TASK_STACK_SIZE,
-                              NULL, CAMERA_TASK_PRIORITY, &g_camera_task_handle,
-                              1 // Core 1
-      );
+  // Speech task (wake word + command recognition) – Core 1
+  ret = xTaskCreatePinnedToCore(speech_task, "speech", SPEECH_TASK_STACK_SIZE,
+                                NULL, SPEECH_TASK_PRIORITY,
+                                &g_speech_task_handle,
+                                1 // Core 1 (heavy DSP, separate from Core 0 network tasks)
+  );
   if (ret != pdPASS) {
-    ESP_LOGE(TAG, "Failed to create camera task");
+    ESP_LOGE(TAG, "Failed to create speech task");
     return ESP_FAIL;
   }
 
@@ -180,10 +184,6 @@ void task_manager_stop(void) {
   vTaskDelay(pdMS_TO_TICKS(500));
 
   // Delete tasks if still running
-  if (g_camera_task_handle) {
-    vTaskDelete(g_camera_task_handle);
-    g_camera_task_handle = NULL;
-  }
   if (g_uploader_task_handle) {
     vTaskDelete(g_uploader_task_handle);
     g_uploader_task_handle = NULL;
@@ -193,10 +193,6 @@ void task_manager_stop(void) {
       vTaskDelete(g_ocr_worker_handles[i]);
       g_ocr_worker_handles[i] = NULL;
     }
-  }
-  if (g_minio_task_handle) {
-    vTaskDelete(g_minio_task_handle);
-    g_minio_task_handle = NULL;
   }
   if (g_mqtt_task_handle) {
     vTaskDelete(g_mqtt_task_handle);
@@ -209,6 +205,10 @@ void task_manager_stop(void) {
   if (g_button_task_handle) {
     vTaskDelete(g_button_task_handle);
     g_button_task_handle = NULL;
+  }
+  if (g_speech_task_handle) {
+    vTaskDelete(g_speech_task_handle);
+    g_speech_task_handle = NULL;
   }
 
   // Clean up queues
