@@ -63,12 +63,16 @@ void camera_task(void *pvParameter)
         if (!fb) {
             ESP_LOGE(TAG, "Camera capture failed");
             g_camera_ok = false;
+            if (g_camera_fail_count < 0xFFFFFFFFu) {
+                g_camera_fail_count++;
+            }
             record_frame_drop(DROP_REASON_CAPTURE_FAIL, frame_seq + 1);
             vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(100));
             continue;
         }
 
         g_camera_ok = true;
+        g_camera_fail_count = 0;
 
         // Update latest frame for OCR consumers (with mutex)
         uint32_t seq = ++frame_seq;

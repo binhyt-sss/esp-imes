@@ -1,6 +1,7 @@
 #include "wifi_manager.h"
 
 #include "led_status.h"
+#include "task_manager.h"
 #include "esp_wifi.h"
 #include "esp_event.h"
 #include "esp_log.h"
@@ -30,10 +31,15 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t e
         esp_wifi_connect();
     } else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
         wifi_event_sta_disconnected_t *disc = (wifi_event_sta_disconnected_t *)event_data;
+        s_wifi_retry_count++;
+        if (g_wifi_reconnect_count < 0xFFFFFFFFu) {
+            g_wifi_reconnect_count++;
+        }
         ESP_LOGW(TAG_WIFI, "WiFi disconnected reason=%d, retry %d", disc ? disc->reason : -1, s_wifi_retry_count);
         esp_wifi_connect();
     } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
         s_wifi_retry_count = 0;
+        g_wifi_reconnect_count = 0;
         xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
     }
 }

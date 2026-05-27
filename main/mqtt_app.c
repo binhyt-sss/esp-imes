@@ -73,6 +73,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
         s_mqtt_connected = true;
         s_disconnect_start = 0;  // Reset disconnect timer
         s_provision_retry_count = 0;  // Reset retry count on successful connect
+        g_mqtt_disconnect_count = 0;
         ESP_LOGI(TAG, "MQTT connected");
 
         // Subscribe to RPC requests
@@ -109,6 +110,9 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
         s_mqtt_connected = false;
         if (s_disconnect_start == 0) {
             s_disconnect_start = xTaskGetTickCount();
+        }
+        if (g_mqtt_disconnect_count < 0xFFFFFFFFu) {
+            g_mqtt_disconnect_count++;
         }
         ESP_LOGW(TAG, "MQTT disconnected");
         break;
@@ -461,6 +465,23 @@ static void handle_attributes(const char *data, int data_len)
             }
         } else {
             ESP_LOGW(TAG, "Ignoring invalid ocr_server attribute");
+        }
+    }
+
+    const cJSON *reboot_mode = cJSON_GetObjectItem(root, "reboot_mode");
+    if (reboot_mode && cJSON_IsString(reboot_mode)) {
+        const char *mode_str = reboot_mode->valuestring;
+        if (strcmp(mode_str, "on") == 0) {
+            g_reboot_mode = REBOOT_MODE_ON;
+            ESP_LOGI(TAG, "reboot_mode set to ON");
+        } else if (strcmp(mode_str, "maintenance") == 0) {
+            g_reboot_mode = REBOOT_MODE_MAINTENANCE;
+            ESP_LOGW(TAG, "reboot_mode set to MAINTENANCE (auto-reboot disabled for debug)");
+        } else if (strcmp(mode_str, "off") == 0) {
+            g_reboot_mode = REBOOT_MODE_OFF;
+            ESP_LOGW(TAG, "reboot_mode set to OFF");
+        } else {
+            ESP_LOGW(TAG, "Unknown reboot_mode: %s", mode_str);
         }
     }
 

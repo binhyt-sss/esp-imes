@@ -15,6 +15,7 @@ extern TaskHandle_t g_ocr_worker_handles[OCR_WORKER_COUNT];
 extern TaskHandle_t g_mqtt_task_handle;
 extern TaskHandle_t g_health_task_handle;
 extern TaskHandle_t g_button_task_handle;
+extern TaskHandle_t g_speech_task_handle;
 
 // Queue handles (read-only after init)
 extern QueueHandle_t g_frame_queue;     // legacy camera -> uploader (unused)
@@ -23,6 +24,10 @@ extern QueueHandle_t g_telemetry_queue; // health -> mqtt
 
 // Mutex for shared latest frame buffer (HTTP server access)
 extern SemaphoreHandle_t g_latest_frame_mutex;
+
+// Voice command flags (set by speech_task, consumed by uploader_task)
+extern volatile bool g_voice_capture_request;
+extern volatile bool g_sing_request;
 
 // Shared state
 extern volatile uint32_t g_capture_interval_ms;
@@ -44,6 +49,13 @@ extern volatile bool g_camera_ok;
 extern volatile bool g_net_error;
 extern volatile int g_health_score;
 extern volatile int g_health_level;
+
+// Auto-reboot counters/state
+extern volatile uint32_t g_mqtt_disconnect_count;
+extern volatile uint32_t g_wifi_reconnect_count;
+extern volatile uint32_t g_camera_fail_count;
+extern volatile uint32_t g_upload_fail_streak;
+extern volatile reboot_mode_t g_reboot_mode;  // Default: REBOOT_MODE_ON
 
 // Drop statistics for diagnostics
 extern drop_stats_t g_drop_stats;

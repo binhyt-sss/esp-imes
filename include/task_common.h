@@ -108,11 +108,12 @@ typedef struct {
 #define TELEMETRY_QUEUE_DEPTH 8
 
 // Task stack sizes (in bytes)
-#define CAMERA_TASK_STACK_SIZE 4096
+#define CAMERA_TASK_STACK_SIZE   4096
 #define UPLOADER_TASK_STACK_SIZE 8192
-#define MQTT_TASK_STACK_SIZE 6144
-#define HEALTH_TASK_STACK_SIZE 3072
-#define BUTTON_TASK_STACK_SIZE 2048
+#define MQTT_TASK_STACK_SIZE     6144
+#define HEALTH_TASK_STACK_SIZE   3072
+#define BUTTON_TASK_STACK_SIZE   2048
+#define SPEECH_TASK_STACK_SIZE   10240
 
 // OCR worker configuration
 #ifndef OCR_WORKER_COUNT
@@ -134,11 +135,12 @@ typedef struct {
 #endif
 
 // Task priorities (higher = more important)
-#define CAMERA_TASK_PRIORITY 6
+#define CAMERA_TASK_PRIORITY   6
 #define UPLOADER_TASK_PRIORITY 8
-#define MQTT_TASK_PRIORITY 5
-#define HEALTH_TASK_PRIORITY 4
-#define BUTTON_TASK_PRIORITY 7
+#define MQTT_TASK_PRIORITY     5
+#define HEALTH_TASK_PRIORITY   4
+#define BUTTON_TASK_PRIORITY   7
+#define SPEECH_TASK_PRIORITY   5
 
 // Health check intervals (ms)
 #define HEALTH_CHECK_INTERVAL_MS 5000
@@ -148,6 +150,20 @@ typedef struct {
 #ifndef WATCHDOG_TIMEOUT_SEC
 #define WATCHDOG_TIMEOUT_SEC 15
 #endif
+
+// Auto-reboot thresholds (ngưỡng thấp để phản ứng nhanh)
+#define REBOOT_MQTT_DISCONNECT_COUNT   5     // MQTT disconnect attempts
+#define REBOOT_UPLOAD_FAIL_STREAK      20    // Upload fail liên tục
+#define REBOOT_UPTIME_MAX_HOURS        12    // Uptime tối đa (hours)
+#define REBOOT_WIFI_RECONNECT_COUNT    10    // WiFi reconnect attempts
+#define REBOOT_CAMERA_FAIL_COUNT       15    // Camera capture fail liên tục
+
+// Auto-reboot mode
+typedef enum {
+  REBOOT_MODE_ON = 0,      // Bình thường - reboot khi gặp lỗi
+  REBOOT_MODE_MAINTENANCE, // Tạm dừng reboot để debug
+  REBOOT_MODE_OFF          // Tắt hoàn toàn auto-reboot
+} reboot_mode_t;
 
 // Capture interval adaptive control (ms)
 #ifndef CAPTURE_INTERVAL_DEFAULT_MS
